@@ -1,8 +1,6 @@
-// 📅 ปฏิทิน (v7) — วางแทนไฟล์เดิมทั้งไฟล์
-// v7: ช่อง "วันนี้" เด่นขึ้น (กรอบม่วงหนา + พื้นม่วง + เลขวันในวงกลม + ป้าย วันนี้)
-// - แถบเดือนติดใต้ header · แตะชื่อเดือนกลับเดือนนี้ · ปัด/กด ‹ › เปลี่ยนเดือน
-// - ดึงลงเพื่ออัปเดต · Skeleton · ออฟไลน์ใช้ข้อมูลที่เก็บไว้
-// - ไอคอนวันพิเศษ (🎂💍🥂) + วันอ้างอิง (🏛️ วันหยุดราชการ · 💰 เงินเดือนออก) ที่มุมช่องวันที่
+// 📅 ปฏิทิน (v8) — วางแทนไฟล์เดิมทั้งไฟล์
+// v8: ช่องวันที่แสดงตัวอักษรแบบแอปเดิม (Day · D/A · Night · N/A · off · Vac · after) แทนไอคอน
+// v7: ช่อง "วันนี้" เด่นขึ้น · v6: วันหยุดราชการ 🏛️ / เงินเดือน 💰
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { loadDays, monthlySummary, type DayInfo } from "../lib/data";
 import { todayBkk, monthRange, dowOf, MONTH_TH, shortDate } from "../lib/dateBkk";
@@ -14,9 +12,18 @@ import { CalendarSkeleton } from "../components/Skeleton";
 import ReferenceMonth from "../components/ReferenceMonth";
 import { useRefDates, refsOn, REF_ICON } from "../lib/reference";
 import { saveCache, readCache, useEvents, eventsOn, occLabel } from "../lib/special";
+import { EAW_CODE, eawCode, benzCode, type Code } from "../lib/shiftCode";
 
 const HEAD = ["จ", "อ", "พ", "พฤ", "ศ", "ส", "อา"];
-const iconSize = (icon: string) => ([...icon].filter(ch => /\p{Extended_Pictographic}/u.test(ch)).length > 1 ? "text-[10px]" : "text-[13px]");
+
+function CodeChip({ c, title }: { c: Code; title: string }) {
+  return (
+    <span title={title} className="flex h-5 items-center justify-center overflow-hidden whitespace-nowrap rounded-md text-[11px] font-extrabold leading-none tracking-tight sm:text-xs"
+      style={{ color: c.color, background: c.color + "1f" }}>
+      {c.text}
+    </span>
+  );
+}
 
 export default function Calendar() {
   const { types, profiles, typeMap, version, openDay } = useApp();
@@ -86,8 +93,15 @@ export default function Calendar() {
             </button>
             <button type="button" onClick={() => move(1)} className="card h-11 w-11 shrink-0 rounded-full border border-slate-700 bg-slate-800 text-xl" aria-label="เดือนถัดไป">›</button>
           </div>
-          <div className="mt-1.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 text-[11px] text-slate-400">
-            <span>บน = Benz</span><span>กลาง = Eaw</span>
+          {/* คำอธิบาย: แถวบน Benz · แถวกลาง Eaw */}
+          <div className="mt-1.5 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-[11px] font-bold">
+            <span className="text-slate-400">Benz:</span>
+            {[benzCode({ dayType: "workday", ot: null, qe: null } as DayInfo), { text: "OT", color: "#7C3AED" },
+              { text: "หยุด", color: "#22C55E" }, { text: "ลา", color: "#EC4899" }].map(c => <span key={c.text} style={{ color: c.color }}>{c.text}</span>)}
+            <span className="ml-1 text-slate-400">Eaw:</span>
+            {Object.entries(EAW_CODE).filter(([k]) => k !== "UNKNOWN").map(([k, c]) => <span key={k} style={{ color: c.color }}>{c.text}</span>)}
+          </div>
+          <div className="mt-0.5 flex flex-wrap items-center justify-center gap-x-3 text-[11px] text-slate-400">
             <span>💚 &gt;6ชม.</span><span>💛 2–6</span><span>🧡 &lt;2</span><span>❤️ ไม่ว่าง</span>
             <span>🏛️ หยุดราชการ</span><span>💰 เงินเดือน</span>
           </div>
@@ -135,14 +149,8 @@ export default function Calendar() {
                       : Number(d.date.slice(8))}
                     {icons && <span className="text-[11px] leading-none" aria-hidden>{icons}</span>}
                   </span>
-                  <span className="flex h-5 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-md leading-none" style={{ background: b.color + "33" }}>
-                    <span className={iconSize(b.icon)} aria-hidden>{b.icon}</span>
-                    <span className="hidden truncate text-[11px] text-slate-200 md:inline">{b.text}</span>
-                  </span>
-                  <span className="flex h-5 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-md leading-none" style={{ background: e.color + "33" }}>
-                    <span className={`tracking-[-0.15em] ${iconSize(e.icon)}`} aria-hidden>{e.icon}</span>
-                    <span className="hidden truncate text-[11px] text-slate-200 md:inline">{e.text}</span>
-                  </span>
+                  <CodeChip c={benzCode(d)} title={`Benz: ${b.text}`} />
+                  <CodeChip c={eawCode(d, typeMap)} title={`Eaw: ${e.text}`} />
                   <span className="text-center text-sm leading-none">{LEVEL_ICON[d.result.level]}
                     <span className="hidden text-[11px] font-semibold md:inline"> {d.result.level === "incomplete" ? "" : durationTh(d.result.totalMinutes)}</span></span>
                 </button>
@@ -184,11 +192,14 @@ export default function Calendar() {
 
             <p className="mt-4 text-sm font-semibold text-slate-400">เวรของ Eaw</p>
             <div className="mt-1.5 flex flex-wrap gap-1.5 text-sm">
-              {types.filter(x => !x.needs_confirm).map(x => (
-                <span key={x.code} className="rounded-full px-2.5 py-1 font-semibold" style={{ background: x.color + "2e" }}>
-                  {x.icon} {x.label_th} <b>{sum.shiftCounts[x.code] ?? 0}</b>
-                </span>
-              ))}
+              {types.filter(x => !x.needs_confirm).map(x => {
+                const c = EAW_CODE[x.code];
+                return (
+                  <span key={x.code} className="rounded-full px-2.5 py-1 font-bold" style={{ color: c?.color, background: (c?.color ?? x.color) + "1f" }}>
+                    {c?.text ?? x.label_th} <span className="text-slate-200">{sum.shiftCounts[x.code] ?? 0}</span>
+                  </span>
+                );
+              })}
             </div>
 
             <p className="mt-4 text-sm font-semibold text-slate-400">🏆 วันที่เหมาะนัดที่สุด</p>
